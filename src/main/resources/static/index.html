@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campus Navigator</title>
+<style>
+  :root {
+    --primary:#1e3a5f; --accent:#2ecc71; --accent2:#f39c12;
+    --bg:#f0f4f8; --card:#ffffff; --text:#2c3e50;
+    --muted:#7f8c8d; --border:#dde3ea;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+
+  header { background:var(--primary); color:#fff; padding:0 24px; height:56px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+  .logo  { font-size:1.2rem; font-weight:700; }
+  nav a  { color:rgba(255,255,255,.75); text-decoration:none; margin-left:20px; padding:6px 12px; border-radius:6px; font-size:.9rem; transition:all .2s; }
+  nav a:hover, nav a.active { color:#fff; background:rgba(255,255,255,.15); }
+
+  main { display:flex; flex:1; overflow:hidden; }
+
+  .sidebar { width:310px; flex-shrink:0; background:var(--card); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow-y:auto; }
+  .sidebar-header { background:var(--primary); color:#fff; padding:16px 20px; font-weight:600; }
+  .sidebar-body   { padding:16px; display:flex; flex-direction:column; gap:14px; }
+
+  label { font-size:.82rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; display:block; margin-bottom:4px; }
+  select { width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:.9rem; color:var(--text); background:#fff; outline:none; transition:border .2s; }
+  select:focus { border-color:var(--accent); }
+
+  .algo-group { display:flex; gap:8px; }
+  .algo-btn { flex:1; padding:8px; border:2px solid var(--border); border-radius:8px; background:#fff; cursor:pointer; font-size:.82rem; font-weight:600; color:var(--muted); transition:all .2s; text-align:center; }
+  .algo-btn.selected { border-color:var(--accent); background:#f0fdf4; color:var(--accent); }
+
+  .btn { width:100%; padding:11px; border:none; border-radius:8px; font-size:.9rem; font-weight:700; cursor:pointer; transition:all .2s; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-primary:hover { background:#2c5282; }
+  .btn-compare  { background:var(--accent2); color:#fff; }
+  .btn-compare:hover { background:#d68910; }
+  .btn-reset    { background:var(--bg); color:var(--muted); border:1px solid var(--border); }
+
+  .result-card { border-radius:10px; padding:14px; font-size:.88rem; display:none; }
+  .result-card.success { background:#f0fdf4; border:1px solid #86efac; }
+  .result-card.error   { background:#fef2f2; border:1px solid #fca5a5; }
+  .result-title { font-weight:700; margin-bottom:8px; }
+  .path-list { display:flex; flex-direction:column; gap:4px; margin:8px 0; }
+  .path-step { display:flex; align-items:center; gap:6px; font-size:.85rem; }
+  .path-step::before { content:'→'; color:var(--accent); font-weight:700; }
+  .path-step:first-child::before { content:'📍'; }
+  .path-step:last-child::before  { content:'🏁'; }
+  .stat-row { display:flex; justify-content:space-between; padding:4px 0; border-top:1px solid rgba(0,0,0,.06); margin-top:6px; font-size:.83rem; }
+  .stat-label { color:var(--muted); }
+  .stat-val   { font-weight:700; }
+
+  .graph-area { flex:1; position:relative; overflow:hidden; background:#f8fafc; }
+  #graphCanvas { width:100%; height:100%; display:block; cursor:grab; }
+  #graphCanvas:active { cursor:grabbing; }
+
+  .legend { position:absolute; bottom:16px; right:16px; background:rgba(255,255,255,.95); border:1px solid var(--border); border-radius:10px; padding:10px 14px; font-size:.8rem; }
+  .legend-title { font-weight:700; margin-bottom:6px; }
+  .legend-item  { display:flex; align-items:center; gap:7px; margin:3px 0; }
+  .legend-dot   { width:12px; height:12px; border-radius:50%; border:2px solid rgba(0,0,0,.2); flex-shrink:0; }
+
+  .graph-hint { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(30,58,95,.85); color:#fff; padding:6px 16px; border-radius:20px; font-size:.8rem; pointer-events:none; }
+
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; align-items:center; justify-content:center; }
+  .modal-overlay.show { display:flex; }
+  .modal { background:#fff; border-radius:14px; padding:28px; width:680px; max-width:95vw; max-height:85vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+  .modal-title  { font-size:1.15rem; font-weight:700; color:var(--primary); }
+  .close-btn    { background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--muted); }
+  .compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .compare-card { border-radius:10px; padding:16px; }
+  .compare-card.dijkstra { background:#eff6ff; border:2px solid #3b82f6; }
+  .compare-card.bfs      { background:#fff7ed; border:2px solid #f97316; }
+  .compare-card-title { font-weight:700; margin-bottom:12px; }
+  .compare-card.dijkstra .compare-card-title { color:#2563eb; }
+  .compare-card.bfs      .compare-card-title { color:#ea580c; }
+  .compare-metric { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(0,0,0,.06); font-size:.87rem; }
+  .metric-val { font-weight:700; }
+  .compare-verdict { margin-top:16px; padding:12px; background:#f8fafc; border-radius:8px; border-left:4px solid var(--accent); font-size:.87rem; line-height:1.5; }
+  .compare-path { margin-top:10px; font-size:.82rem; color:var(--muted); line-height:1.6; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎓 Campus Navigator</div>
+  <nav>
+    <a href="/" class="active">🗺️ Navigate</a>
+    <a href="/admin.html">⚙️ Admin</a>
+    <a href="/history.html">📋 History</a>
+  </nav>
+</header>
+
+<main>
+  <div class="sidebar">
+    <div class="sidebar-header">🔍 Find Shortest Path</div>
+    <div class="sidebar-body">
+      <div>
+        <label>From Location</label>
+        <select id="from-select"><option value="">— Select Starting Point —</option></select>
+      </div>
+      <div>
+        <label>To Location</label>
+        <select id="to-select"><option value="">— Select Destination —</option></select>
+      </div>
+      <div>
+        <label>Algorithm</label>
+        <div class="algo-group">
+          <div class="algo-btn selected" id="btn-dijkstra" onclick="selectAlgo('Dijkstra')">⚡ Dijkstra</div>
+          <div class="algo-btn" id="btn-bfs" onclick="selectAlgo('BFS')">🌊 BFS</div>
+        </div>
+        <div style="font-size:.76rem;color:var(--muted);margin-top:4px;">Dijkstra = shortest distance · BFS = fewest stops</div>
+      </div>
+      <button class="btn btn-primary" onclick="findPath()">🗺️ Find Shortest Path</button>
+      <button class="btn btn-compare" onclick="comparePaths()">⚖️ Compare Dijkstra vs BFS</button>
+      <button class="btn btn-reset" onclick="resetGraph()">🔄 Reset View</button>
+      <div class="result-card" id="result-card">
+        <div class="result-title" id="result-title"></div>
+        <div class="path-list" id="path-list"></div>
+        <div class="stat-row"><span class="stat-label">Total Distance</span><span class="stat-val" id="stat-dist"></span></div>
+        <div class="stat-row"><span class="stat-label">Stops</span><span class="stat-val" id="stat-hops"></span></div>
+        <div class="stat-row"><span class="stat-label">Computed in</span><span class="stat-val" id="stat-time"></span></div>
+        <div class="stat-row"><span class="stat-label">Algorithm</span><span class="stat-val" id="stat-algo"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="graph-area">
+    <canvas id="graphCanvas"></canvas>
+    <div class="graph-hint">🖱️ Scroll to zoom · Drag to pan</div>
+    <div class="legend">
+      <div class="legend-title">Location Types</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div> Academic</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div> Facility</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6"></div> Hostel</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> Admin</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div> Entrance</div>
+      <div class="legend-item" style="margin-top:6px;padding-top:6px;border-top:1px solid #eee">
+        <div class="legend-dot" style="background:#facc15;border-color:#ca8a04"></div> Path Highlighted
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="modal-overlay" id="compare-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">⚖️ Algorithm Comparison</div>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div style="font-size:.88rem;color:var(--muted);margin-bottom:16px;" id="compare-route"></div>
+    <div class="compare-grid" id="compare-grid"></div>
+    <div class="compare-verdict" id="compare-verdict"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  CANVAS GRAPH RENDERER — No external libraries needed
+// ═══════════════════════════════════════════════════════════
+const canvas  = document.getElementById('graphCanvas');
+const ctx     = canvas.getContext('2d');
+
+// Graph data
+let nodes = [], edges = [], graphData = null;
+
+// Highlighted path sets
+let highlightedNodes = new Set();
+let highlightedEdges = new Set(); // "from|to" pairs
+let bfsNodes = new Set();
+let bfsEdges = new Set();
+
+// Camera / pan / zoom state
+let cam = { x: 0, y: 0, scale: 1 };
+let drag = { active: false, startX: 0, startY: 0, camX: 0, camY: 0 };
+
+// Node colours by type
+const COLORS = {
+  academic: { fill:'#3b82f6', stroke:'#1d4ed8', text:'#fff' },
+  facility: { fill:'#f97316', stroke:'#c2410c', text:'#fff' },
+  hostel:   { fill:'#8b5cf6', stroke:'#6d28d9', text:'#fff' },
+  admin:    { fill:'#ef4444', stroke:'#b91c1c', text:'#fff' },
+  entrance: { fill:'#22c55e', stroke:'#15803d', text:'#fff' },
+};
+const HIGHLIGHT = { fill:'#facc15', stroke:'#ca8a04', text:'#1e293b' };
+const DIM       = { fill:'#d1d5db', stroke:'#9ca3af', text:'#6b7280' };
+const BFS_COLOR = { fill:'#fb923c', stroke:'#ea580c', text:'#fff' };
+
+// ── Resize canvas to fill container ──────────────────────
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width  = rect.width;
+  canvas.height = rect.height;
+  draw();
+}
+
+// ── World → Screen coordinate transform ──────────────────
+function toScreen(wx, wy) {
+  return {
+    x: (wx + cam.x) * cam.scale + canvas.width  / 2,
+    y: (wy + cam.y) * cam.scale + canvas.height / 2,
+  };
+}
+function toWorld(sx, sy) {
+  return {
+    x: (sx - canvas.width  / 2) / cam.scale - cam.x,
+    y: (sy - canvas.height / 2) / cam.scale - cam.y,
+  };
+}
+
+// ── Main draw function ────────────────────────────────────
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Background grid
+  drawGrid();
+
+  if (!nodes.length) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '16px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.fillText('Loading campus map...', canvas.width/2, canvas.height/2);
+    return;
+  }
+
+  // Draw edges first (behind nodes)
+  edges.forEach(e => drawEdge(e));
+
+  // Draw nodes on top
+  nodes.forEach(n => drawNode(n));
+}
+
+function drawGrid() {
+  const step = 60 * cam.scale;
+  const ox   = (cam.x * cam.scale + canvas.width  / 2) % step;
+  const oy   = (cam.y * cam.scale + canvas.height / 2) % step;
+  ctx.strokeStyle = 'rgba(148,163,184,0.2)';
+  ctx.lineWidth   = 1;
+  for (let x = ox; x < canvas.width;  x += step) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }
+  for (let y = oy; y < canvas.height; y += step) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y);  ctx.stroke(); }
+}
+
+function drawEdge(e) {
+  const from = nodes.find(n => n.id === e.from);
+  const to   = nodes.find(n => n.id === e.to);
+  if (!from || !to) return;
+
+  const p1 = toScreen(from.x, from.y);
+  const p2 = toScreen(to.x,   to.y);
+
+  const key1 = e.from + '|' + e.to;
+  const key2 = e.to   + '|' + e.from;
+  const inDijkstra = highlightedEdges.has(key1) || highlightedEdges.has(key2);
+  const inBFS      = bfsEdges.has(key1) || bfsEdges.has(key2);
+  const anyHighlight = highlightedNodes.size > 0 || bfsNodes.size > 0;
+
+  let color, width, alpha;
+  if (inDijkstra && inBFS) {
+    color = '#a855f7'; width = 5; alpha = 1;
+  } else if (inDijkstra) {
+    color = '#facc15'; width = 5; alpha = 1;
+  } else if (inBFS) {
+    color = '#f97316'; width = 4; alpha = 1;
+  } else if (anyHighlight) {
+    color = '#cbd5e1'; width = 1.5; alpha = 0.35;
+  } else {
+    color = '#94a3b8'; width = 1.5; alpha = 1;
+  }
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = width * cam.scale;
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+
+  // Arrow at midpoint direction
+  if (inDijkstra || inBFS) {
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    const as = 8 * cam.scale;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(mx + Math.cos(ang)*as,   my + Math.sin(ang)*as);
+    ctx.lineTo(mx + Math.cos(ang+2.4)*as*0.6, my + Math.sin(ang+2.4)*as*0.6);
+    ctx.lineTo(mx + Math.cos(ang-2.4)*as*0.6, my + Math.sin(ang-2.4)*as*0.6);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Distance label
+  const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+  const labelSize = Math.max(9, 11 * cam.scale);
+  ctx.font = `${labelSize}px Segoe UI`;
+  ctx.textAlign = 'center';
+  const label = e.distance + 'm';
+  const tw = ctx.measureText(label).width;
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillRect(mx - tw/2 - 3, my - labelSize/2 - 3, tw + 6, labelSize + 6);
+  ctx.fillStyle = inDijkstra ? '#92400e' : inBFS ? '#7c2d12' : '#64748b';
+  ctx.fillText(label, mx, my + labelSize/2 - 1);
+
+  ctx.restore();
+}
+
+function drawNode(n) {
+  const pos = toScreen(n.x, n.y);
+  const r   = Math.max(18, 22 * cam.scale);
+  const anyHighlight = highlightedNodes.size > 0 || bfsNodes.size > 0;
+
+  let col;
+  if (highlightedNodes.has(n.id) && bfsNodes.has(n.id)) {
+    col = { fill:'#a855f7', stroke:'#7e22ce', text:'#fff' };
+  } else if (highlightedNodes.has(n.id)) {
+    col = HIGHLIGHT;
+  } else if (bfsNodes.has(n.id)) {
+    col = BFS_COLOR;
+  } else if (anyHighlight) {
+    col = DIM;
+  } else {
+    col = COLORS[n.group] || COLORS.facility;
+  }
+
+  // Shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.2)';
+  ctx.shadowBlur  = 8;
+
+  // Circle
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+  ctx.fillStyle   = col.fill;
+  ctx.fill();
+  ctx.strokeStyle = col.stroke;
+  ctx.lineWidth   = highlightedNodes.has(n.id) ? 3 : 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // Label
+  const fontSize = Math.max(9, 11 * cam.scale);
+  ctx.font      = `700 ${fontSize}px Segoe UI`;
+  ctx.textAlign = 'center';
+  const maxW = 90 * cam.scale;
+  let label = n.label;
+  if (ctx.measureText(label).width > maxW) {
+    while (ctx.measureText(label + '…').width > maxW && label.length > 1) {
+      label = label.slice(0, -1);
+    }
+    label += '…';
+  }
+
+  // Label background pill
+  const tw = ctx.measureText(label).width;
+  const lx = pos.x, ly = pos.y + r + fontSize + 3;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.roundRect(lx - tw/2 - 4, ly - fontSize, tw + 8, fontSize + 4, 4);
+  ctx.fill();
+  ctx.fillStyle = '#1e293b';
+  ctx.fillText(label, lx, ly);
+}
+
+// ── Fit graph to canvas ───────────────────────────────────
+function fitGraph() {
+  if (!nodes.length) return;
+  const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const scaleX = (canvas.width  - 160) / (maxX - minX + 1);
+  const scaleY = (canvas.height - 160) / (maxY - minY + 1);
+  cam.scale = Math.min(scaleX, scaleY, 1.4);
+  cam.x = -cx; cam.y = -cy;
+  draw();
+}
+
+// ── Mouse / Touch events ──────────────────────────────────
+canvas.addEventListener('mousedown', e => {
+  drag.active = true;
+  drag.startX = e.clientX; drag.startY = e.clientY;
+  drag.camX = cam.x; drag.camY = cam.y;
+});
+canvas.addEventListener('mousemove', e => {
+  if (!drag.active) return;
+  cam.x = drag.camX + (e.clientX - drag.startX) / cam.scale;
+  cam.y = drag.camY + (e.clientY - drag.startY) / cam.scale;
+  draw();
+});
+canvas.addEventListener('mouseup',   () => drag.active = false);
+canvas.addEventListener('mouseleave',() => drag.active = false);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.1 : 0.9;
+  const rect   = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const wBefore = toWorld(mx, my);
+  cam.scale = Math.max(0.3, Math.min(3, cam.scale * factor));
+  const wAfter  = toWorld(mx, my);
+  cam.x += wAfter.x - wBefore.x;
+  cam.y += wAfter.y - wBefore.y;
+  draw();
+}, { passive: false });
+
+window.addEventListener('resize', resizeCanvas);
+
+// ── Load data & Init ──────────────────────────────────────
+let selectedAlgo = 'Dijkstra';
+
+window.addEventListener('DOMContentLoaded', async () => {
+  resizeCanvas();
+  await loadDropdowns();
+  await loadGraphData();
+});
+
+async function loadDropdowns() {
+  const res  = await fetch('/api/locations');
+  const locs = await res.json();
+  const from = document.getElementById('from-select');
+  const to   = document.getElementById('to-select');
+  locs.forEach(l => {
+    from.innerHTML += `<option value="${l.name}">${l.name}</option>`;
+    to.innerHTML   += `<option value="${l.name}">${l.name}</option>`;
+  });
+}
+
+async function loadGraphData() {
+  const res = await fetch('/api/graph-data');
+  graphData = await res.json();
+  nodes = graphData.nodes.map(n => ({
+    id: n.id, label: n.label, group: n.group,
+    x: n.x - 480, y: n.y - 280,  // centre around origin
+  }));
+  edges = graphData.edges.map(e => ({
+    from: e.from, to: e.to,
+    distance: e.distance,
+  }));
+  fitGraph();
+}
+
+function selectAlgo(algo) {
+  selectedAlgo = algo;
+  document.getElementById('btn-dijkstra').classList.toggle('selected', algo === 'Dijkstra');
+  document.getElementById('btn-bfs').classList.toggle('selected', algo === 'BFS');
+}
+
+// ── Find Path ─────────────────────────────────────────────
+async function findPath() {
+  const from = document.getElementById('from-select').value;
+  const to   = document.getElementById('to-select').value;
+  if (!from || !to) return alert('Please select both a start and destination.');
+  if (from === to)  return alert('Start and destination must be different!');
+
+  const res    = await fetch('/api/navigate', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ from, to, algorithm: selectedAlgo }),
+  });
+  const result = await res.json();
+  showResult(result);
+  if (result.found) {
+    highlightedNodes = new Set(result.path);
+    highlightedEdges = buildEdgeSet(result.path);
+    bfsNodes = new Set(); bfsEdges = new Set();
+    draw();
+  }
+}
+
+// ── Compare ───────────────────────────────────────────────
+async function comparePaths() {
+  const from = document.getElementById('from-select').value;
+  const to   = document.getElementById('to-select').value;
+  if (!from || !to) return alert('Please select both a start and destination.');
+  if (from === to)  return alert('Start and destination must be different!');
+
+  const res  = await fetch('/api/compare', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ from, to }),
+  });
+  const data = await res.json();
+  const d = data.dijkstra, b = data.bfs;
+
+  // Highlight both paths
+  if (d.found) { highlightedNodes = new Set(d.path); highlightedEdges = buildEdgeSet(d.path); }
+  if (b.found) { bfsNodes = new Set(b.path); bfsEdges = buildEdgeSet(b.path); }
+  else         { bfsNodes = new Set(); bfsEdges = new Set(); }
+  draw();
+
+  // Modal
+  document.getElementById('compare-route').textContent = `Route: ${from}  →  ${to}`;
+  document.getElementById('compare-grid').innerHTML = `
+    <div class="compare-card dijkstra">
+      <div class="compare-card-title">⚡ Dijkstra (min distance)</div>
+      ${d.found ? `
+        <div class="compare-metric"><span>Distance</span><span class="metric-val">${d.totalDistance} m</span></div>
+        <div class="compare-metric"><span>Stops</span><span class="metric-val">${d.totalHops}</span></div>
+        <div class="compare-metric"><span>Time</span><span class="metric-val">${d.computationTimeUs.toFixed(2)} μs</span></div>
+        <div class="compare-path">Path: <b>${d.path.join(' → ')}</b></div>
+      ` : `<p style="color:#ef4444">${d.message}</p>`}
+    </div>
+    <div class="compare-card bfs">
+      <div class="compare-card-title">🌊 BFS (min stops)</div>
+      ${b.found ? `
+        <div class="compare-metric"><span>Distance</span><span class="metric-val">${b.totalDistance} m</span></div>
+        <div class="compare-metric"><span>Stops</span><span class="metric-val">${b.totalHops}</span></div>
+        <div class="compare-metric"><span>Time</span><span class="metric-val">${b.computationTimeUs.toFixed(2)} μs</span></div>
+        <div class="compare-path">Path: <b>${b.path.join(' → ')}</b></div>
+      ` : `<p style="color:#ef4444">${b.message}</p>`}
+    </div>`;
+
+  let verdict = '';
+  if (d.found && b.found) {
+    const same = d.path.join(',') === b.path.join(',');
+    if (same) {
+      verdict = `✅ Both algorithms found the same path (${d.totalDistance}m, ${d.totalHops} stops).`;
+    } else {
+      verdict = `🏆 <b>Dijkstra</b> found a shorter distance: <b>${d.totalDistance}m</b> vs BFS: <b>${b.totalDistance}m</b>. `;
+      if (b.totalHops <= d.totalHops) verdict += `🔢 <b>BFS</b> found fewer stops: ${b.totalHops} vs ${d.totalHops}.`;
+      else verdict += `Both metrics favour Dijkstra here.`;
+    }
+  }
+  document.getElementById('compare-verdict').innerHTML = verdict;
+  document.getElementById('compare-modal').classList.add('show');
+}
+
+function buildEdgeSet(path) {
+  const s = new Set();
+  for (let i = 0; i < path.length - 1; i++) {
+    s.add(path[i] + '|' + path[i+1]);
+    s.add(path[i+1] + '|' + path[i]);
+  }
+  return s;
+}
+
+function showResult(result) {
+  const card = document.getElementById('result-card');
+  card.style.display = 'block';
+  if (!result.found) {
+    card.className = 'result-card error';
+    document.getElementById('result-title').textContent = '❌ No Path Found';
+    document.getElementById('path-list').innerHTML = `<p style="color:#ef4444">${result.message}</p>`;
+    ['stat-dist','stat-hops','stat-time','stat-algo'].forEach(id => document.getElementById(id).textContent = '—');
+    return;
+  }
+  card.className = 'result-card success';
+  document.getElementById('result-title').textContent = '✅ Path Found!';
+  document.getElementById('path-list').innerHTML = result.path.map(p => `<div class="path-step">${p}</div>`).join('');
+  document.getElementById('stat-dist').textContent = result.totalDistance + ' m';
+  document.getElementById('stat-hops').textContent = result.totalHops + ' stop(s)';
+  document.getElementById('stat-time').textContent = result.computationTimeUs.toFixed(2) + ' μs';
+  document.getElementById('stat-algo').textContent = result.algorithm;
+}
+
+function resetGraph() {
+  highlightedNodes = new Set(); highlightedEdges = new Set();
+  bfsNodes = new Set(); bfsEdges = new Set();
+  document.getElementById('result-card').style.display = 'none';
+  fitGraph();
+}
+
+function closeModal() {
+  document.getElementById('compare-modal').classList.remove('show');
+}
+</script>
+</body>
+</html>

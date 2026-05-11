@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Campus Navigator</title>
+<style>
+  :root {
+    --primary:#1e3a5f; --accent:#2ecc71; --danger:#e74c3c;
+    --bg:#f0f4f8; --card:#ffffff; --text:#2c3e50;
+    --muted:#7f8c8d; --border:#dde3ea; --shadow:0 2px 12px rgba(0,0,0,.1);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+  header { background:var(--primary); color:#fff; padding:0 24px; height:56px; display:flex; align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+  .logo  { font-size:1.2rem; font-weight:700; }
+  nav a  { color:rgba(255,255,255,.75); text-decoration:none; margin-left:20px; padding:6px 12px; border-radius:6px; font-size:.9rem; transition:all .2s; }
+  nav a:hover, nav a.active { color:#fff; background:rgba(255,255,255,.15); }
+
+  .page-title { padding:24px 24px 0; font-size:1.3rem; font-weight:700; color:var(--primary); }
+  .page-sub   { padding:4px 24px 20px; font-size:.88rem; color:var(--muted); }
+
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; padding:0 24px 24px; }
+  @media(max-width:860px) { .grid { grid-template-columns:1fr; } }
+
+  .panel { background:var(--card); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
+  .panel-header { background:var(--primary); color:#fff; padding:14px 20px; font-weight:600; display:flex; align-items:center; gap:8px; }
+  .panel-body   { padding:20px; }
+
+  .form-row  { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+  .form-group { flex:1; min-width:140px; }
+  label       { font-size:.8rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; display:block; margin-bottom:4px; }
+  input, select { width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:.9rem; outline:none; transition:border .2s; }
+  input:focus, select:focus { border-color:var(--accent); }
+
+  .btn { padding:9px 18px; border:none; border-radius:8px; font-size:.88rem; font-weight:700; cursor:pointer; transition:all .2s; display:inline-flex; align-items:center; gap:6px; }
+  .btn-add    { background:var(--accent); color:#fff; }
+  .btn-add:hover { background:#27ae60; transform:translateY(-1px); }
+  .btn-del    { background:transparent; border:1px solid var(--danger); color:var(--danger); padding:5px 10px; font-size:.82rem; border-radius:6px; cursor:pointer; transition:all .2s; }
+  .btn-del:hover { background:var(--danger); color:#fff; }
+
+  table { width:100%; border-collapse:collapse; font-size:.87rem; }
+  th    { text-align:left; padding:10px 12px; background:#f8fafc; color:var(--muted); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.4px; border-bottom:2px solid var(--border); }
+  td    { padding:10px 12px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  tr:last-child td { border:none; }
+  tr:hover td { background:#f8fafc; }
+
+  .badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:.74rem; font-weight:700; text-transform:capitalize; }
+  .badge-academic  { background:#dbeafe; color:#1d4ed8; }
+  .badge-facility  { background:#ffedd5; color:#c2410c; }
+  .badge-hostel    { background:#ede9fe; color:#6d28d9; }
+  .badge-admin     { background:#fee2e2; color:#b91c1c; }
+  .badge-entrance  { background:#dcfce7; color:#15803d; }
+
+  .empty-msg { text-align:center; padding:30px; color:var(--muted); font-size:.9rem; }
+  .toast     { position:fixed; bottom:24px; right:24px; padding:12px 20px; border-radius:10px; color:#fff; font-weight:600; font-size:.9rem; z-index:999; opacity:0; transform:translateY(20px); transition:all .3s; pointer-events:none; }
+  .toast.show { opacity:1; transform:translateY(0); }
+  .toast.success { background:#2ecc71; }
+  .toast.error   { background:#e74c3c; }
+
+  .divider { border:none; border-top:1px solid var(--border); margin:16px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎓 Campus Navigator</div>
+  <nav>
+    <a href="/">🗺️ Navigate</a>
+    <a href="/admin.html" class="active">⚙️ Admin</a>
+    <a href="/history.html">📋 History</a>
+  </nav>
+</header>
+
+<div class="page-title">⚙️ Campus Map Management</div>
+<div class="page-sub">Add, edit, or remove campus locations and paths. Changes reflect instantly in routing.</div>
+
+<div class="grid">
+
+  <!-- ── Locations Panel ─────────────────────────── -->
+  <div class="panel">
+    <div class="panel-header">📍 Locations (Nodes)</div>
+    <div class="panel-body">
+
+      <!-- Add Location Form -->
+      <div class="form-row">
+        <div class="form-group">
+          <label>Location Name</label>
+          <input type="text" id="loc-name" placeholder="e.g. New Lab Block">
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select id="loc-type">
+            <option value="academic">Academic</option>
+            <option value="facility">Facility</option>
+            <option value="hostel">Hostel</option>
+            <option value="admin">Admin</option>
+            <option value="entrance">Entrance</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>X Position</label>
+          <input type="number" id="loc-x" placeholder="e.g. 500" value="500">
+        </div>
+        <div class="form-group">
+          <label>Y Position</label>
+          <input type="number" id="loc-y" placeholder="e.g. 300" value="300">
+        </div>
+      </div>
+      <button class="btn btn-add" onclick="addLocation()">➕ Add Location</button>
+
+      <hr class="divider">
+
+      <!-- Locations Table -->
+      <div id="locations-table">
+        <div class="empty-msg">Loading locations...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Edges Panel ─────────────────────────────── -->
+  <div class="panel">
+    <div class="panel-header">🔗 Paths (Edges)</div>
+    <div class="panel-body">
+
+      <!-- Add Edge Form -->
+      <div class="form-row">
+        <div class="form-group">
+          <label>From Location</label>
+          <select id="edge-from"><option value="">— Select —</option></select>
+        </div>
+        <div class="form-group">
+          <label>To Location</label>
+          <select id="edge-to"><option value="">— Select —</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Distance (meters)</label>
+          <input type="number" id="edge-dist" placeholder="e.g. 120" min="1">
+        </div>
+      </div>
+      <button class="btn btn-add" onclick="addEdge()">➕ Add Path</button>
+
+      <hr class="divider">
+
+      <!-- Edges Table -->
+      <div id="edges-table">
+        <div class="empty-msg">Loading paths...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast Notification -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Init ──────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  loadLocations();
+  loadEdges();
+});
+
+// ── Locations ─────────────────────────────────────────────────────────
+async function loadLocations() {
+  const res  = await fetch('/api/locations');
+  const locs = await res.json();
+
+  // Populate edge dropdowns too
+  const fromSel = document.getElementById('edge-from');
+  const toSel   = document.getElementById('edge-to');
+  fromSel.innerHTML = '<option value="">— Select —</option>';
+  toSel.innerHTML   = '<option value="">— Select —</option>';
+  locs.forEach(l => {
+    fromSel.innerHTML += `<option value="${l.name}">${l.name}</option>`;
+    toSel.innerHTML   += `<option value="${l.name}">${l.name}</option>`;
+  });
+
+  if (locs.length === 0) {
+    document.getElementById('locations-table').innerHTML =
+      '<div class="empty-msg">No locations yet. Add one above!</div>';
+    return;
+  }
+
+  document.getElementById('locations-table').innerHTML = `
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Type</th><th>Position</th><th></th></tr>
+      </thead>
+      <tbody>
+        ${locs.map(l => `
+          <tr>
+            <td><b>${l.name}</b></td>
+            <td><span class="badge badge-${l.type}">${l.type}</span></td>
+            <td style="color:var(--muted);font-size:.82rem">(${l.x}, ${l.y})</td>
+            <td><button class="btn-del" onclick="deleteLocation(${l.id})">🗑️ Delete</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function addLocation() {
+  const name = document.getElementById('loc-name').value.trim();
+  const type = document.getElementById('loc-type').value;
+  const x    = parseFloat(document.getElementById('loc-x').value) || 400;
+  const y    = parseFloat(document.getElementById('loc-y').value) || 300;
+
+  if (!name) return showToast('Enter a location name!', 'error');
+
+  const res = await fetch('/api/locations', {
+    method:  'POST',
+    headers: { 'Content-Type':'application/json' },
+    body:    JSON.stringify({ name, type, x, y }),
+  });
+
+  if (res.ok) {
+    document.getElementById('loc-name').value = '';
+    showToast(`✅ "${name}" added!`, 'success');
+    loadLocations();
+  } else {
+    const msg = await res.text();
+    showToast('❌ ' + msg, 'error');
+  }
+}
+
+async function deleteLocation(id) {
+  if (!confirm('Delete this location? This won\'t remove connected paths automatically.')) return;
+  await fetch(`/api/locations/${id}`, { method:'DELETE' });
+  showToast('Location removed.', 'success');
+  loadLocations();
+}
+
+// ── Edges ─────────────────────────────────────────────────────────────
+async function loadEdges() {
+  const res   = await fetch('/api/edges');
+  const edges = await res.json();
+
+  if (edges.length === 0) {
+    document.getElementById('edges-table').innerHTML =
+      '<div class="empty-msg">No paths yet. Add one above!</div>';
+    return;
+  }
+
+  document.getElementById('edges-table').innerHTML = `
+    <table>
+      <thead>
+        <tr><th>From</th><th>To</th><th>Distance</th><th></th></tr>
+      </thead>
+      <tbody>
+        ${edges.map(e => `
+          <tr>
+            <td>${e.fromLocation}</td>
+            <td>${e.toLocation}</td>
+            <td><b>${e.distance}m</b></td>
+            <td><button class="btn-del" onclick="deleteEdge(${e.id})">🗑️ Delete</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function addEdge() {
+  const from = document.getElementById('edge-from').value;
+  const to   = document.getElementById('edge-to').value;
+  const dist = parseInt(document.getElementById('edge-dist').value);
+
+  if (!from || !to) return showToast('Select both locations!', 'error');
+  if (from === to)  return showToast('Locations must be different!', 'error');
+  if (!dist || dist <= 0) return showToast('Enter a valid distance!', 'error');
+
+  const res = await fetch('/api/edges', {
+    method:  'POST',
+    headers: { 'Content-Type':'application/json' },
+    body:    JSON.stringify({ fromLocation: from, toLocation: to, distance: dist }),
+  });
+
+  if (res.ok) {
+    document.getElementById('edge-dist').value = '';
+    showToast(`✅ Path added: ${from} ↔ ${to} (${dist}m)`, 'success');
+    loadEdges();
+  } else {
+    const msg = await res.text();
+    showToast('❌ ' + msg, 'error');
+  }
+}
+
+async function deleteEdge(id) {
+  if (!confirm('Delete this path?')) return;
+  await fetch(`/api/edges/${id}`, { method:'DELETE' });
+  showToast('Path removed.', 'success');
+  loadEdges();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = `toast ${type} show`;
+  setTimeout(() => { t.className = `toast ${type}`; }, 3000);
+}
+</script>
+</body>
+</html>

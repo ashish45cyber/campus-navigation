@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>History — Campus Navigator</title>
+<style>
+  :root {
+    --primary:#1e3a5f; --accent:#2ecc71; --danger:#e74c3c;
+    --bg:#f0f4f8; --card:#ffffff; --text:#2c3e50;
+    --muted:#7f8c8d; --border:#dde3ea; --shadow:0 2px 12px rgba(0,0,0,.1);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+  header { background:var(--primary); color:#fff; padding:0 24px; height:56px; display:flex; align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+  .logo  { font-size:1.2rem; font-weight:700; }
+  nav a  { color:rgba(255,255,255,.75); text-decoration:none; margin-left:20px; padding:6px 12px; border-radius:6px; font-size:.9rem; transition:all .2s; }
+  nav a:hover, nav a.active { color:#fff; background:rgba(255,255,255,.15); }
+
+  .page-header { padding:24px; display:flex; align-items:center; justify-content:space-between; }
+  .page-title  { font-size:1.3rem; font-weight:700; color:var(--primary); }
+  .page-sub    { font-size:.88rem; color:var(--muted); margin-top:3px; }
+
+  .stats-row { display:flex; gap:14px; padding:0 24px 20px; flex-wrap:wrap; }
+  .stat-card { background:var(--card); border-radius:10px; padding:14px 20px; box-shadow:var(--shadow); flex:1; min-width:140px; }
+  .stat-num  { font-size:1.6rem; font-weight:800; color:var(--primary); }
+  .stat-lbl  { font-size:.78rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.4px; margin-top:2px; }
+
+  .panel      { background:var(--card); border-radius:12px; box-shadow:var(--shadow); margin:0 24px 24px; overflow:hidden; }
+  .panel-head { padding:14px 20px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); }
+  .panel-title { font-weight:700; color:var(--primary); }
+
+  .btn-danger { padding:8px 16px; background:transparent; border:1px solid var(--danger); color:var(--danger); border-radius:8px; font-size:.85rem; font-weight:700; cursor:pointer; transition:all .2s; }
+  .btn-danger:hover { background:var(--danger); color:#fff; }
+
+  table { width:100%; border-collapse:collapse; font-size:.87rem; }
+  th    { text-align:left; padding:11px 16px; background:#f8fafc; color:var(--muted); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.4px; border-bottom:2px solid var(--border); }
+  td    { padding:12px 16px; border-bottom:1px solid var(--border); vertical-align:top; }
+  tr:last-child td { border:none; }
+  tr:hover td { background:#f8fafc; }
+
+  .badge      { display:inline-block; padding:3px 10px; border-radius:20px; font-size:.74rem; font-weight:700; }
+  .badge-d    { background:#dbeafe; color:#1d4ed8; }
+  .badge-b    { background:#ffedd5; color:#c2410c; }
+  .badge-c    { background:#ede9fe; color:#6d28d9; }
+
+  .path-text  { font-size:.82rem; color:var(--muted); max-width:380px; word-break:break-word; line-height:1.5; }
+  .time-text  { font-size:.82rem; color:var(--muted); }
+  .dist-badge { background:#f0fdf4; color:#15803d; padding:3px 8px; border-radius:6px; font-weight:700; font-size:.82rem; }
+
+  .empty-msg  { text-align:center; padding:60px 20px; color:var(--muted); }
+  .empty-icon { font-size:3rem; margin-bottom:12px; }
+
+  .filter-bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:0; }
+  .filter-btn { padding:6px 14px; border:1px solid var(--border); border-radius:20px; background:#fff; font-size:.83rem; cursor:pointer; transition:all .2s; color:var(--muted); }
+  .filter-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+
+  .toast { position:fixed; bottom:24px; right:24px; padding:12px 20px; border-radius:10px; color:#fff; font-weight:600; font-size:.9rem; z-index:999; opacity:0; transform:translateY(20px); transition:all .3s; pointer-events:none; }
+  .toast.show { opacity:1; transform:translateY(0); }
+  .toast.success { background:#2ecc71; }
+  .toast.error   { background:#e74c3c; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎓 Campus Navigator</div>
+  <nav>
+    <a href="/">🗺️ Navigate</a>
+    <a href="/admin.html">⚙️ Admin</a>
+    <a href="/history.html" class="active">📋 History</a>
+  </nav>
+</header>
+
+<div class="page-header">
+  <div>
+    <div class="page-title">📋 Navigation History</div>
+    <div class="page-sub">All navigation queries, sorted by most recent first.</div>
+  </div>
+</div>
+
+<!-- Stats Row -->
+<div class="stats-row" id="stats-row">
+  <div class="stat-card"><div class="stat-num" id="stat-total">—</div><div class="stat-lbl">Total Queries</div></div>
+  <div class="stat-card"><div class="stat-num" id="stat-dijkstra">—</div><div class="stat-lbl">Dijkstra Runs</div></div>
+  <div class="stat-card"><div class="stat-num" id="stat-bfs">—</div><div class="stat-lbl">BFS Runs</div></div>
+  <div class="stat-card"><div class="stat-num" id="stat-compare">—</div><div class="stat-lbl">Comparisons</div></div>
+  <div class="stat-card"><div class="stat-num" id="stat-avgdist">—</div><div class="stat-lbl">Avg Distance</div></div>
+</div>
+
+<!-- History Table -->
+<div class="panel">
+  <div class="panel-head">
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+      <span class="panel-title">All Navigation Logs</span>
+      <div class="filter-bar">
+        <button class="filter-btn active" onclick="filterTable('ALL', this)">All</button>
+        <button class="filter-btn" onclick="filterTable('Dijkstra', this)">Dijkstra</button>
+        <button class="filter-btn" onclick="filterTable('BFS', this)">BFS</button>
+        <button class="filter-btn" onclick="filterTable('COMPARISON', this)">Comparison</button>
+      </div>
+    </div>
+    <button class="btn-danger" onclick="clearHistory()">🗑️ Clear All</button>
+  </div>
+
+  <div id="history-container">
+    <div class="empty-msg"><div class="empty-icon">⏳</div>Loading history...</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let allHistory = [];
+let currentFilter = 'ALL';
+
+window.addEventListener('DOMContentLoaded', loadHistory);
+
+async function loadHistory() {
+  const res  = await fetch('/api/history');
+  allHistory = await res.json();
+  updateStats(allHistory);
+  renderTable(allHistory);
+}
+
+function updateStats(data) {
+  const d = data.filter(h => h.algorithm === 'Dijkstra').length;
+  const b = data.filter(h => h.algorithm === 'BFS').length;
+  const c = data.filter(h => h.algorithm === 'COMPARISON').length;
+  const avgDist = data.length
+    ? Math.round(data.reduce((s, h) => s + h.totalDistance, 0) / data.length)
+    : 0;
+
+  document.getElementById('stat-total').textContent    = data.length;
+  document.getElementById('stat-dijkstra').textContent = d;
+  document.getElementById('stat-bfs').textContent      = b;
+  document.getElementById('stat-compare').textContent  = c;
+  document.getElementById('stat-avgdist').textContent  = avgDist ? avgDist + 'm' : '—';
+}
+
+function filterTable(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  const filtered = filter === 'ALL'
+    ? allHistory
+    : allHistory.filter(h => h.algorithm === filter);
+  renderTable(filtered);
+}
+
+function renderTable(data) {
+  if (data.length === 0) {
+    document.getElementById('history-container').innerHTML = `
+      <div class="empty-msg">
+        <div class="empty-icon">🗺️</div>
+        No navigation history yet.<br>
+        <a href="/" style="color:#2ecc71;text-decoration:none;font-weight:700;">Go find a path!</a>
+      </div>`;
+    return;
+  }
+
+  document.getElementById('history-container').innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>From → To</th>
+          <th>Algorithm</th>
+          <th>Path Taken</th>
+          <th>Distance</th>
+          <th>Computed in</th>
+          <th>Date & Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.map((h, i) => `
+          <tr>
+            <td style="color:var(--muted);font-size:.82rem">${i+1}</td>
+            <td>
+              <div style="font-weight:700">${h.fromLocation}</div>
+              <div style="font-size:.78rem;color:var(--muted)">→ ${h.toLocation}</div>
+            </td>
+            <td>
+              <span class="badge ${algoBadge(h.algorithm)}">${h.algorithm}</span>
+            </td>
+            <td class="path-text">${h.pathTaken || '—'}</td>
+            <td><span class="dist-badge">${h.totalDistance}m</span></td>
+            <td class="time-text">${formatTime(h.computationTimeNs)}</td>
+            <td class="time-text">${formatDate(h.timestamp)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+}
+
+function algoBadge(algo) {
+  if (algo === 'Dijkstra')   return 'badge-d';
+  if (algo === 'BFS')        return 'badge-b';
+  if (algo === 'COMPARISON') return 'badge-c';
+  return '';
+}
+
+function formatTime(ns) {
+  if (!ns) return '—';
+  if (ns < 1000)       return ns + ' ns';
+  if (ns < 1_000_000)  return (ns / 1000).toFixed(1) + ' μs';
+  return (ns / 1_000_000).toFixed(2) + ' ms';
+}
+
+function formatDate(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) +
+    ' ' + d.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+}
+
+async function clearHistory() {
+  if (!confirm('Clear all navigation history? This cannot be undone.')) return;
+  await fetch('/api/history', { method:'DELETE' });
+  allHistory = [];
+  updateStats([]);
+  renderTable([]);
+  showToast('History cleared.', 'success');
+}
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = `toast ${type} show`;
+  setTimeout(() => { t.className = `toast ${type}`; }, 3000);
+}
+</script>
+</body>
+</html>
